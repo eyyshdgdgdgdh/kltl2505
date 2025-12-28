@@ -1,0 +1,1649 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>可乐也乐</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Microsoft YaHei', 'SimHei', sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            overflow: hidden;
+            position: relative;
+        }
+
+        #particle-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        .content {
+            position: relative;
+            z-index: 2;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .instructions {
+            display: none;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 0.7; }
+            50% { opacity: 1; }
+        }
+
+        .name-display {
+            text-align: center;
+        }
+
+        .name-placeholder {
+            font-size: 60px;
+            color: rgba(255, 255, 255, 0.3);
+            font-weight: 300;
+            letter-spacing: 10px;
+            text-shadow: 0 0 20px rgba(255, 255, 255, 0.2);
+        }
+
+        .name-text {
+            font-size: 80px;
+            color: #fff;
+            font-weight: bold;
+            text-shadow: 
+                0 0 10px rgba(255, 255, 255, 0.5),
+                0 0 20px rgba(255, 255, 255, 0.3),
+                0 0 40px rgba(255, 255, 255, 0.2),
+                0 0 80px rgba(255, 255, 255, 0.1);
+            animation: fadeIn 0.5s ease-out, glow 2s ease-in-out infinite;
+            display: none;
+            letter-spacing: 15px;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: scale(0.5) rotateY(90deg);
+            }
+            to {
+                opacity: 1;
+                transform: scale(1) rotateY(0deg);
+            }
+        }
+
+        @keyframes glow {
+            0%, 100% {
+                text-shadow: 
+                    0 0 10px rgba(255, 255, 255, 0.5),
+                    0 0 20px rgba(255, 255, 255, 0.3),
+                    0 0 40px rgba(255, 255, 255, 0.2);
+            }
+            50% {
+                text-shadow: 
+                    0 0 20px rgba(255, 255, 255, 0.8),
+                    0 0 40px rgba(255, 255, 255, 0.5),
+                    0 0 60px rgba(255, 255, 255, 0.3),
+                    0 0 80px rgba(255, 255, 255, 0.2);
+            }
+        }
+
+        .name-number {
+            display: none;
+        }
+
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .keyboard-hint {
+            display: none;
+        }
+
+        .key {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 8px;
+            padding: 8px 12px;
+            color: rgba(255, 255, 255, 0.6);
+            font-size: 14px;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .key:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+        }
+
+        .key.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-color: transparent;
+            transform: scale(1.1);
+            box-shadow: 0 0 20px rgba(102, 126, 234, 0.5);
+        }
+
+        .key.q-key {
+            background: rgba(255, 255, 255, 0.05);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            font-weight: bold;
+            min-width: 50px;
+        }
+
+        .key.q-key.active {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            border-color: transparent;
+            animation: qPulse 1s infinite;
+        }
+
+        @keyframes qPulse {
+            0%, 100% { box-shadow: 0 0 20px rgba(240, 147, 251, 0.5); }
+            50% { box-shadow: 0 0 40px rgba(240, 147, 251, 0.8); }
+        }
+
+        .input-display {
+            display: none;
+        }
+
+        .input-display.show {
+            display: block;
+            animation: inputPop 0.3s ease-out;
+        }
+
+        @keyframes inputPop {
+            from {
+                opacity: 0;
+                transform: translate(-50%, -50%) scale(0.8);
+            }
+            to {
+                opacity: 1;
+                transform: translate(-50%, -50%) scale(1);
+            }
+        }
+
+        .input-display .label {
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 16px;
+            margin-bottom: 15px;
+        }
+
+        .input-display .number {
+            font-size: 72px;
+            color: #fff;
+            font-weight: bold;
+            text-shadow: 0 0 30px rgba(240, 147, 251, 0.8);
+            letter-spacing: 15px;
+            min-width: 120px;
+        }
+
+        .input-display .hint {
+            color: rgba(255, 255, 255, 0.5);
+            font-size: 14px;
+            margin-top: 15px;
+        }
+
+        .mode-indicator {
+            display: none;
+        }
+
+        .mode-indicator.q-mode {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+            border-color: transparent;
+            animation: indicatorGlow 1s infinite;
+        }
+
+        @keyframes indicatorGlow {
+            0%, 100% { box-shadow: 0 0 10px rgba(240, 147, 251, 0.5); }
+            50% { box-shadow: 0 0 20px rgba(240, 147, 251, 0.8); }
+        }
+
+        .progress-bar {
+            display: none;
+        }
+
+        .title {
+            display: none;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+    </style>
+</head>
+<body>
+    <canvas id="particle-canvas"></canvas>
+    <div class="progress-bar" id="progressBar"></div>
+    <div class="mode-indicator" id="modeIndicator"></div>
+    <div class="input-display" id="inputDisplay">
+        <div class="number" id="inputNumber">--</div>
+    </div>
+    
+    <div class="content">
+        <h1 class="title">🎨 人名展示系统</h1>
+        <p class="instructions"></p>
+        
+        <div class="name-display">
+            <div class="name-placeholder" id="placeholder"></div>
+            <div class="name-text" id="nameText"></div>
+            <div class="name-number" id="nameNumber"></div>
+        </div>
+    </div>
+
+    <div class="keyboard-hint" id="keyboardHint"></div>
+
+    <script>
+        // 人名数据
+        const names = [
+            "李哲灏", "王泽宇", "贺麟翔", "张仁泽", "刘英凯", "王启鑫", "俞宏博", "张浩宇", 
+            "王梓浩", "滕广顺", "何腾晟", "贾恒博", "吴乃鑫", "秦基伟", "崔文瀚", "马浩钧", 
+            "李想", "王浩天", "武云硕", "张嘉硕", "王禹", "王英硕", "蒙钰波", "王浩然", 
+            "王天莹", "丁一诺", "王金兰", "潘梦瑶", "吴梦雪", "潘婵", "李萌", "吴梓芊", 
+            "马爽煜", "宋艾静", "王禹涵", "张雪(雪公主）", "张子妍", "陈思羽", "许思祺", "高天月", 
+            "周雨杉", "周怡彤", "王张炎", "董骐莹", "王彤", "代梓彤", "顾佳铭", "张子怡", 
+            "夏梓桐", "刘佳乐"
+        ];
+
+        // Q键两位数输入状态
+        let qKeyPressed = false;
+        let firstDigit = null;
+        let inputBuffer = [];
+        let inputTimeout = null;
+        let qModeEnabled = false; // Q模式状态标记
+        
+        // 屏幕效果控制状态
+        let screenEffectsEnabled = true; // 屏幕效果开关状态
+
+        // 粒子效果
+        const canvas = document.getElementById('particle-canvas');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+        let mouseX = 0;
+        let mouseY = 0;
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+
+        class Particle {
+            constructor() {
+                this.x = Math.random() * canvas.width;
+                this.y = Math.random() * canvas.height;
+                this.size = Math.random() * 3 + 1;
+                this.speedX = (Math.random() - 0.5) * 2;
+                this.speedY = (Math.random() - 0.5) * 2;
+                this.color = `hsla(${Math.random() * 60 + 200}, 70%, 60%, ${Math.random() * 0.5 + 0.3})`;
+                this.originalX = this.x;
+                this.originalY = this.y;
+            }
+
+            update() {
+                // 基础移动
+                this.x += this.speedX;
+                this.y += this.speedY;
+
+                // 鼠标交互
+                const dx = mouseX - this.x;
+                const dy = mouseY - this.y;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+                const maxDistance = 150;
+
+                if (distance < maxDistance) {
+                    const force = (maxDistance - distance) / maxDistance;
+                    this.x -= dx * force * 0.05;
+                    this.y -= dy * force * 0.05;
+                }
+
+                // 边界检查
+                if (this.x < 0 || this.x > canvas.width) this.speedX *= -1;
+                if (this.y < 0 || this.y > canvas.height) this.speedY *= -1;
+            }
+
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.fill();
+            }
+        }
+
+        function initParticles() {
+            particles = [];
+            const particleCount = Math.min((canvas.width * canvas.height) / 10000, 150);
+            for (let i = 0; i < particleCount; i++) {
+                particles.push(new Particle());
+            }
+        }
+
+        function animateParticles() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            particles.forEach(particle => {
+                particle.update();
+                particle.draw();
+            });
+
+            // 绘制连线
+            particles.forEach((particle, index) => {
+                for (let i = index + 1; i < particles.length; i++) {
+                    const other = particles[i];
+                    const dx = particle.x - other.x;
+                    const dy = particle.y - other.y;
+                    const distance = Math.sqrt(dx * dx + dy * dy);
+
+                    if (distance < 120) {
+                        ctx.beginPath();
+                        ctx.strokeStyle = `rgba(100, 150, 255, ${0.15 * (1 - distance / 120)})`;
+                        ctx.lineWidth = 0.5;
+                        ctx.moveTo(particle.x, particle.y);
+                        ctx.lineTo(other.x, other.y);
+                        ctx.stroke();
+                    }
+                }
+            });
+
+            requestAnimationFrame(animateParticles);
+        }
+
+        // 鼠标移动事件
+        document.addEventListener('mousemove', (e) => {
+            mouseX = e.clientX;
+            mouseY = e.clientY;
+        });
+
+        // 键盘事件处理
+        const placeholder = document.getElementById('placeholder');
+        const nameText = document.getElementById('nameText');
+        const nameNumber = document.getElementById('nameNumber');
+        const progressBar = document.getElementById('progressBar');
+        const keyboardHint = document.getElementById('keyboardHint');
+        const modeIndicator = document.getElementById('modeIndicator');
+        const inputDisplay = document.getElementById('inputDisplay');
+        const inputNumber = document.getElementById('inputNumber');
+
+        // 进入Q键输入模式
+        function enterQMode() {
+            if (!qModeEnabled) {
+                // 第一次按Q，进入两位数模式
+                qModeEnabled = true;
+                qKeyPressed = true;
+                inputBuffer = [];
+                // 模式指示器和输入显示已隐藏
+                updateInputDisplay();
+            } else {
+                // 第二次按Q，退出两位数模式，返回单位数模式
+                exitQMode();
+            }
+        }
+
+        // 退出Q键输入模式
+        function exitQMode() {
+            qKeyPressed = false;
+            qModeEnabled = false; // 重置Q模式状态
+            inputBuffer = [];
+            firstDigit = null;
+            // 模式指示器和输入显示已隐藏
+            
+            // 键盘高亮已隐藏
+        }
+
+        // 更新输入显示
+        function updateInputDisplay() {
+            if (inputBuffer.length === 0) {
+                inputNumber.textContent = '--';
+            } else {
+                inputNumber.textContent = inputBuffer.join('');
+            }
+        }
+
+        // 处理数字输入
+        function handleDigitInput(digit) {
+            if (inputBuffer.length >= 2) {
+                // 已输入两位，清空重新输入
+                inputBuffer = [digit];
+            } else {
+                inputBuffer.push(digit);
+            }
+            updateInputDisplay();
+
+            // 设置超时，自动确认
+            clearTimeout(inputTimeout);
+            inputTimeout = setTimeout(() => {
+                if (inputBuffer.length >= 2) {
+                    confirmTwoDigitInput();
+                }
+            }, 1000);
+        }
+
+        // 确认两位数输入
+        function confirmTwoDigitInput() {
+            const number = parseInt(inputBuffer.join(''));
+            if (number >= 1 && number <= names.length) {
+                exitQMode();
+                showName(number);
+            } else {
+                // 输入无效，闪烁提示
+                inputNumber.style.color = '#ff6b6b';
+                setTimeout(() => {
+                    inputNumber.style.color = '#fff';
+                    inputBuffer = [];
+                    updateInputDisplay();
+                }, 300);
+            }
+        }
+
+        // 处理单数字输入（Q键未按下时）
+        function handleSingleDigitInput(digit) {
+            showName(digit);
+        }
+
+        function showName(index) {
+            if (index < 1 || index > names.length) return;
+
+            const name = names[index - 1];
+            
+                // 进度条已隐藏
+
+            // 隐藏占位符，显示人名
+            placeholder.style.display = 'none';
+            nameText.style.display = 'block';
+            nameText.textContent = name;
+            nameText.style.animation = 'none';
+            nameText.offsetHeight; // 触发重绘
+            nameText.style.animation = 'fadeIn 0.5s ease-out, glow 2s ease-in-out infinite';
+
+            // 序号显示已隐藏
+
+            // 键盘高亮已隐藏
+
+            // 添加粒子爆发效果
+            createBurstParticles();
+            
+            // 如果是第11位（何腾晟），添加突破屏幕效果
+            if (index === 11 && name === '何腾晟') {
+                // 清除可能存在的旧动画
+                clearScreenBreakEffect();
+                // 设置当前名字为何腾晟
+                window.currentName = '何腾晟';
+                // 启动突破屏幕效果
+                createScreenBreakEffect();
+            }
+            
+            // 如果是第44位（董骐莹），添加爱心雨效果
+            if (index === 44 && name === '董骐莹') {
+                // 设置当前名字为董骐莹
+                window.currentName = '董骐莹';
+                // 启动爱心雨效果
+                createHeartRainEffect();
+            }
+            
+            // 如果是第17位（李想），显示"你一定会瘦下来的"绿色提示
+            if (index === 17 && name === '李想') {
+                // 创建绿色提示文字
+                showSpecialMessage("你一定会瘦下来的", "#00FF00");
+            } else {
+                // 清除其他人的特殊提示
+                hideSpecialMessage();
+            }
+            
+            // 如果是第36位（张雪(雪公主）），添加下雪效果
+            if (index === 36 && name === '张雪(雪公主）') {
+                // 清除可能存在的旧动画
+                clearSnowEffect();
+                // 设置当前名字为张雪(雪公主）
+                window.currentName = '张雪(雪公主）';
+                // 启动下雪效果
+                createSnowEffect();
+            }
+            
+            // 如果是第5位（刘英凯），添加大哥效果
+            if (index === 5 && name === '刘英凯') {
+                // 清除可能存在的旧动画
+                clearBrotherEffect();
+                // 设置当前名字为刘英凯
+                window.currentName = '刘英凯';
+                // 启动大哥效果
+                createBrotherEffect();
+            }
+            
+            // 如果是第12位（贾恒博），添加贾总效果
+            if (index === 12 && name === '贾恒博') {
+                // 清除可能存在的旧动画
+                clearBossEffect();
+                // 设置当前名字为贾恒博
+                window.currentName = '贾恒博';
+                // 启动贾总效果
+                createBossEffect();
+            }
+        }
+
+        function hideName() {
+            placeholder.style.display = 'block';
+            nameText.style.display = 'none';
+            nameNumber.style.display = 'none';
+            // 清理已隐藏的元素
+            // 清除爱心雨效果
+            clearHeartRainEffect();
+            // 清除下雪效果
+            clearSnowEffect();
+            // 清除突破屏幕效果
+            clearScreenBreakEffect();
+            // 清除大哥效果
+            clearBrotherEffect();
+            // 清除贾总效果
+            clearBossEffect();
+        }
+
+        function updateKeyHighlight(activeIndex) {
+            const keys = document.querySelectorAll('.key');
+            keys.forEach(key => {
+                key.classList.remove('active');
+                if (parseInt(key.textContent) === activeIndex) {
+                    key.classList.add('active');
+                }
+            });
+        }
+
+        function clearKeyHighlights() {
+            const keys = document.querySelectorAll('.key');
+            keys.forEach(key => key.classList.remove('active'));
+        }
+
+        // 粒子爆发效果
+        function createBurstParticles() {
+            const burstParticles = [];
+            const centerX = window.innerWidth / 2;
+            const centerY = window.innerHeight / 2;
+
+            for (let i = 0; i < 30; i++) {
+                const angle = (i / 30) * Math.PI * 2;
+                const velocity = Math.random() * 5 + 2;
+                const particle = {
+                    x: centerX,
+                    y: centerY,
+                    vx: Math.cos(angle) * velocity,
+                    vy: Math.sin(angle) * velocity,
+                    size: Math.random() * 4 + 2,
+                    color: `hsl(${Math.random() * 60 + 200}, 80%, 60%)`,
+                    life: 1
+                };
+                burstParticles.push(particle);
+            }
+
+            function animateBurst() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+                burstParticles.forEach((particle, index) => {
+                    particle.x += particle.vx;
+                    particle.y += particle.vy;
+                    particle.life -= 0.02;
+                    particle.size *= 0.98;
+
+                    if (particle.life > 0) {
+                        ctx.beginPath();
+                        ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+                        ctx.fillStyle = `hsla(${parseInt(particle.color.match(/\d+/)[0])}, 80%, 60%, ${particle.life})`;
+                        ctx.fill();
+                    }
+                });
+
+                if (burstParticles.some(p => p.life > 0)) {
+                    requestAnimationFrame(animateBurst);
+                }
+            }
+
+            animateBurst();
+        }
+        
+        // 清除突破屏幕效果
+        function clearScreenBreakEffect() {
+            window.currentName = null;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+        
+        // 突破屏幕效果（为何腾晟特制）
+        function createScreenBreakEffect() {
+            const centerX = window.innerWidth / 2;
+            const centerY = window.innerHeight / 2;
+            const breakParticles = [];
+            
+            // 创建大量粒子从中心向外爆发
+            for (let i = 0; i < 100; i++) {
+                const angle = (i / 100) * Math.PI * 2;
+                const velocity = Math.random() * 15 + 10;
+                const size = Math.random() * 8 + 4;
+                breakParticles.push({
+                    x: centerX,
+                    y: centerY,
+                    vx: Math.cos(angle) * velocity,
+                    vy: Math.sin(angle) * velocity,
+                    size: size,
+                    color: `hsl(${Math.random() * 60 + 30}, 100%, 60%)`,
+                    life: 1,
+                    rotation: Math.random() * Math.PI * 2,
+                    rotationSpeed: (Math.random() - 0.5) * 0.2
+                });
+            }
+            
+            // 创建碎片效果
+            const shards = [];
+            for (let i = 0; i < 20; i++) {
+                const angle = (Math.random() * Math.PI * 2);
+                const velocity = Math.random() * 20 + 15;
+                shards.push({
+                    x: centerX,
+                    y: centerY,
+                    vx: Math.cos(angle) * velocity,
+                    vy: Math.sin(angle) * velocity,
+                    width: Math.random() * 30 + 10,
+                    height: Math.random() * 30 + 10,
+                    color: `rgba(255, ${Math.floor(Math.random() * 100 + 150)}, 0, 0.8)`,
+                    life: 1
+                });
+            }
+            
+            // 屏幕闪光效果
+            const flashOverlay = document.createElement('div');
+            flashOverlay.style.cssText = `
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                background: white;
+                opacity: 0.8;
+                z-index: 1000;
+                pointer-events: none;
+            `;
+            document.body.appendChild(flashOverlay);
+            
+            // 淡出闪光
+            let flashOpacity = 0.8;
+            const fadeFlash = setInterval(() => {
+                flashOpacity -= 0.05;
+                flashOverlay.style.opacity = flashOpacity;
+                if (flashOpacity <= 0) {
+                    clearInterval(fadeFlash);
+                    flashOverlay.remove();
+                }
+            }, 30);
+            
+            // 屏幕震动
+            document.body.style.transform = 'translate(5px, 5px)';
+            setTimeout(() => {
+                document.body.style.transform = 'translate(-5px, -5px)';
+                setTimeout(() => {
+                    document.body.style.transform = 'translate(5px, -5px)';
+                    setTimeout(() => {
+                        document.body.style.transform = 'translate(0, 0)';
+                    }, 50);
+                }, 50);
+            }, 50);
+            
+            // 动画函数
+            function animateBreak() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                
+                breakParticles.forEach(particle => {
+                    particle.x += particle.vx;
+                    particle.y += particle.vy;
+                    particle.vx *= 0.95;
+                    particle.vy *= 0.95;
+                    particle.life -= 0.015;
+                    particle.rotation += particle.rotationSpeed;
+                    
+                    if (particle.life > 0) {
+                        ctx.save();
+                        ctx.translate(particle.x, particle.y);
+                        ctx.rotate(particle.rotation);
+                        ctx.beginPath();
+                        ctx.moveTo(-particle.size / 2, -particle.size / 2);
+                        ctx.lineTo(particle.size / 2, -particle.size / 2);
+                        ctx.lineTo(particle.size / 2, particle.size / 2);
+                        ctx.lineTo(-particle.size / 2, particle.size / 2);
+                        ctx.closePath();
+                        ctx.fillStyle = `hsla(${parseInt(particle.color.match(/\d+/)[0])}, 100%, 60%, ${particle.life})`;
+                        ctx.fill();
+                        ctx.restore();
+                    }
+                });
+                
+                shards.forEach(shard => {
+                    shard.x += shard.vx;
+                    shard.y += shard.vy;
+                    shard.vx *= 0.9;
+                    shard.vy *= 0.9;
+                    shard.life -= 0.02;
+                    
+                    if (shard.life > 0) {
+                        ctx.save();
+                        ctx.translate(shard.x, shard.y);
+                        ctx.beginPath();
+                        ctx.moveTo(-shard.width / 2, -shard.height / 2);
+                        ctx.lineTo(shard.width / 2, -shard.height / 2);
+                        ctx.lineTo(shard.width / 2, shard.height / 2);
+                        ctx.lineTo(-shard.width / 2, shard.height / 2);
+                        ctx.closePath();
+                        ctx.fillStyle = shard.color.replace('0.8', shard.life * 0.8);
+                        ctx.fill();
+                        ctx.restore();
+                    }
+                });
+                
+                if (breakParticles.some(p => p.life > 0) || shards.some(s => s.life > 0)) {
+                    requestAnimationFrame(animateBreak);
+                }
+            }
+            
+            animateBreak();
+        }
+        
+        // 爱心雨效果（为董骐莹特制）
+        let heartRainAnimationId = null;
+        
+        function createHeartRainEffect() {
+            // 双重验证：只有在当前名字是董骐莹且屏幕效果开启时才启动动画
+            if (window.currentName !== '董骐莹' || !screenEffectsEnabled) {
+                return;
+            }
+            
+            // 清除之前的动画
+            if (heartRainAnimationId) {
+                cancelAnimationFrame(heartRainAnimationId);
+                heartRainAnimationId = null;
+            }
+            
+            const hearts = [];
+            const heartColors = [
+                'hsl(340, 100%, 70%)',  // 粉红色
+                'hsl(350, 100%, 75%)',  // 浅粉色
+                'hsl(0, 100%, 70%)',    // 红色
+                'hsl(330, 100%, 75%)',  // 玫红色
+                'hsl(300, 100%, 75%)'   // 紫色调粉色
+            ];
+            
+            // 创建大量爱心
+            for (let i = 0; i < 80; i++) {
+                hearts.push({
+                    x: Math.random() * window.innerWidth,
+                    y: Math.random() * window.innerHeight - window.innerHeight,
+                    size: Math.random() * 15 + 10,
+                    speed: Math.random() * 3 + 2,
+                    color: heartColors[Math.floor(Math.random() * heartColors.length)],
+                    rotation: Math.random() * 0.5 - 0.25,
+                    rotationSpeed: (Math.random() - 0.5) * 0.02,
+                    opacity: 1
+                });
+            }
+            
+            // 绘制爱心的函数
+            function drawHeart(ctx, x, y, size, color, rotation, opacity) {
+                ctx.save();
+                ctx.translate(x, y);
+                ctx.rotate(rotation);
+                ctx.globalAlpha = opacity;
+                ctx.beginPath();
+                // 爱心的两个圆弧
+                ctx.moveTo(0, -size / 2);
+                ctx.bezierCurveTo(-size / 2, -size, -size, -size / 3, 0, size / 2);
+                ctx.bezierCurveTo(size, -size / 3, size / 2, -size, 0, -size / 2);
+                ctx.fillStyle = color;
+                ctx.fill();
+                ctx.restore();
+            }
+            
+            // 动画函数
+            function animateHeartRain() {
+                // 双重检查：只有当前名字是董骐莹时才继续动画
+                if (window.currentName !== '董骐莹') {
+                    // 停止动画，清除画布
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    heartRainAnimationId = null;
+                    return;
+                }
+                
+                // 不清除整个画布，而是使用半透明覆盖实现拖尾效果
+                ctx.fillStyle = 'rgba(10, 10, 30, 0.1)';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                
+                hearts.forEach((heart, index) => {
+                    heart.y += heart.speed;
+                    heart.rotation += heart.rotationSpeed;
+                    
+                    // 如果爱心超出屏幕底部，重置到顶部
+                    if (heart.y > canvas.height + 50) {
+                        heart.y = -50;
+                        heart.x = Math.random() * canvas.width;
+                    }
+                    
+                    // 缓慢淡出
+                    heart.opacity = Math.min(heart.opacity, 1);
+                    
+                    drawHeart(ctx, heart.x, heart.y, heart.size, heart.color, heart.rotation, heart.opacity);
+                });
+                
+                // 继续动画
+                heartRainAnimationId = requestAnimationFrame(animateHeartRain);
+            }
+            
+            // 开始动画
+            animateHeartRain();
+        }
+        
+        // 清除爱心雨效果
+        function clearHeartRainEffect() {
+            if (heartRainAnimationId) {
+                cancelAnimationFrame(heartRainAnimationId);
+                heartRainAnimationId = null;
+            }
+            window.currentName = null;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+
+        // 下雪效果（为张雪(雪公主）特制）
+        let snowAnimationId = null;
+        
+        function createSnowEffect() {
+            // 双重验证：只有在当前名字是张雪(雪公主）且屏幕效果开启时才启动动画
+            if (window.currentName !== '张雪(雪公主）' || !screenEffectsEnabled) {
+                return;
+            }
+            
+            // 清除之前的动画
+            if (snowAnimationId) {
+                cancelAnimationFrame(snowAnimationId);
+                snowAnimationId = null;
+            }
+            
+            const snowflakes = [];
+            const snowflakeCount = 150; // 雪花数量
+            
+            // 创建雪花
+            for (let i = 0; i < snowflakeCount; i++) {
+                snowflakes.push({
+                    x: Math.random() * window.innerWidth,
+                    y: Math.random() * window.innerHeight - window.innerHeight,
+                    size: Math.random() * 4 + 2,
+                    speed: Math.random() * 2 + 1,
+                    opacity: Math.random() * 0.5 + 0.5,
+                    wind: Math.random() * 1 - 0.5, // 风向
+                    rotation: Math.random() * 360,
+                    rotationSpeed: Math.random() * 2 - 1
+                });
+            }
+            
+            // 绘制雪花的函数
+            function drawSnowflake(ctx, x, y, size, opacity, rotation) {
+                ctx.save();
+                ctx.translate(x, y);
+                ctx.rotate((rotation * Math.PI) / 180);
+                ctx.globalAlpha = opacity;
+                ctx.beginPath();
+                // 绘制六角形雪花
+                for (let i = 0; i < 6; i++) {
+                    ctx.moveTo(0, 0);
+                    ctx.lineTo(0, -size);
+                    ctx.rotate((60 * Math.PI) / 180);
+                }
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
+                ctx.lineWidth = 1;
+                ctx.stroke();
+                ctx.restore();
+            }
+            
+            // 动画函数
+            function animateSnow() {
+                // 双重检查：只有当前名字是张雪(雪公主）时才继续动画
+                if (window.currentName !== '张雪(雪公主）') {
+                    // 停止动画，清除画布
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    snowAnimationId = null;
+                    return;
+                }
+                
+                // 使用半透明覆盖实现拖尾效果
+                ctx.fillStyle = 'rgba(10, 10, 30, 0.1)';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                
+                snowflakes.forEach((flake) => {
+                    flake.y += flake.speed;
+                    flake.x += flake.wind;
+                    flake.rotation += flake.rotationSpeed;
+                    
+                    // 如果雪花超出屏幕底部，重置到顶部
+                    if (flake.y > canvas.height + 20) {
+                        flake.y = -20;
+                        flake.x = Math.random() * canvas.width;
+                    }
+                    
+                    // 左右循环
+                    if (flake.x > canvas.width + 20) {
+                        flake.x = -20;
+                    } else if (flake.x < -20) {
+                        flake.x = canvas.width + 20;
+                    }
+                    
+                    drawSnowflake(ctx, flake.x, flake.y, flake.size, flake.opacity, flake.rotation);
+                });
+                
+                // 继续动画
+                snowAnimationId = requestAnimationFrame(animateSnow);
+            }
+            
+            // 开始动画
+            animateSnow();
+        }
+        
+        // 清除下雪效果
+        function clearSnowEffect() {
+            if (snowAnimationId) {
+                cancelAnimationFrame(snowAnimationId);
+                snowAnimationId = null;
+            }
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+
+        // 大哥效果（为刘英凯特制）
+        let brotherEffectAnimationId = null;
+        
+        function createBrotherEffect() {
+            // 双重验证：只有在当前名字是刘英凯且屏幕效果开启时才启动动画
+            if (window.currentName !== '刘英凯' || !screenEffectsEnabled) {
+                return;
+            }
+            
+            // 清除之前的动画
+            if (brotherEffectAnimationId) {
+                cancelAnimationFrame(brotherEffectAnimationId);
+                brotherEffectAnimationId = null;
+            }
+            
+            const brothers = [];
+            const brotherTexts = ['大哥', '刘英凯', '大哥哥', '英凯大哥', '刘大哥'];
+            const colors = [
+                'hsl(0, 100%, 60%)',    // 红色
+                'hsl(30, 100%, 60%)',   // 橙色
+                'hsl(60, 100%, 60%)',   // 黄色
+                'hsl(120, 100%, 60%)',  // 绿色
+                'hsl(240, 100%, 60%)',  // 蓝色
+                'hsl(300, 100%, 60%)'   // 紫色
+            ];
+            
+            // 创建大哥文字
+            for (let i = 0; i < 25; i++) {
+                brothers.push({
+                    text: brotherTexts[Math.floor(Math.random() * brotherTexts.length)],
+                    x: Math.random() * window.innerWidth,
+                    y: Math.random() * window.innerHeight - window.innerHeight,
+                    size: Math.random() * 30 + 20,
+                    speed: Math.random() * 3 + 2,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    rotation: Math.random() * 30 - 15,
+                    rotationSpeed: (Math.random() - 0.5) * 2,
+                    opacity: Math.random() * 0.5 + 0.5
+                });
+            }
+            
+            // 绘制大哥文字的函数
+            function drawBrotherText(ctx, text, x, y, size, color, rotation, opacity) {
+                ctx.save();
+                ctx.translate(x, y);
+                ctx.rotate((rotation * Math.PI) / 180);
+                ctx.globalAlpha = opacity;
+                ctx.font = `bold ${size}px 'Microsoft YaHei', sans-serif`;
+                ctx.fillStyle = color;
+                ctx.strokeStyle = 'rgba(0, 0, 0, 0.5)';
+                ctx.lineWidth = 2;
+                ctx.strokeText(text, -ctx.measureText(text).width / 2, size / 3);
+                ctx.fillText(text, -ctx.measureText(text).width / 2, size / 3);
+                ctx.restore();
+            }
+            
+            // 动画函数
+            function animateBrotherEffect() {
+                // 双重检查：只有当前名字是刘英凯时才继续动画
+                if (window.currentName !== '刘英凯') {
+                    // 停止动画，清除画布
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    brotherEffectAnimationId = null;
+                    return;
+                }
+                
+                // 使用半透明覆盖实现拖尾效果
+                ctx.fillStyle = 'rgba(10, 10, 30, 0.15)';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                
+                brothers.forEach((brother) => {
+                    brother.y += brother.speed;
+                    brother.rotation += brother.rotationSpeed;
+                    
+                    // 如果文字超出屏幕底部，重置到顶部
+                    if (brother.y > canvas.height + 100) {
+                        brother.y = -100;
+                        brother.x = Math.random() * canvas.width;
+                        brother.text = brotherTexts[Math.floor(Math.random() * brotherTexts.length)];
+                        brother.color = colors[Math.floor(Math.random() * colors.length)];
+                    }
+                    
+                    // 随机左右摆动
+                    brother.x += Math.sin(brother.y * 0.02) * 2;
+                    
+                    drawBrotherText(ctx, brother.text, brother.x, brother.y, brother.size, brother.color, brother.rotation, brother.opacity);
+                });
+                
+                // 继续动画
+                brotherEffectAnimationId = requestAnimationFrame(animateBrotherEffect);
+            }
+            
+            // 开始动画
+            animateBrotherEffect();
+        }
+        
+        // 清除大哥效果
+        function clearBrotherEffect() {
+            if (brotherEffectAnimationId) {
+                cancelAnimationFrame(brotherEffectAnimationId);
+                brotherEffectAnimationId = null;
+            }
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+
+        // 贾总效果（为贾恒博特制）
+        let bossEffectAnimationId = null;
+        
+        // 元旦效果
+        let newYearAnimationId = null;
+        
+        function createBossEffect() {
+            // 双重验证：只有在当前名字是贾恒博且屏幕效果开启时才启动动画
+            if (window.currentName !== '贾恒博' || !screenEffectsEnabled) {
+                return;
+            }
+            
+            // 清除之前的动画
+            if (bossEffectAnimationId) {
+                cancelAnimationFrame(bossEffectAnimationId);
+                bossEffectAnimationId = null;
+            }
+            
+            const bossTexts = [];
+            const greetings = ['你好贾总', '贾总好', '尊敬的贾总', '贾总您好', '贾总万岁'];
+            const colors = [
+                'hsl(45, 100%, 60%)',   // 金色
+                'hsl(50, 100%, 70%)',   // 金黄色
+                'hsl(40, 100%, 65%)',   // 金橙色
+                'hsl(35, 100%, 70%)',   // 深金色
+                'hsl(55, 100%, 65%)',   // 金绿色
+                'hsl(30, 100%, 60%)'    // 金橙色
+            ];
+            
+            // 创建贾总文字
+            for (let i = 0; i < 30; i++) {
+                bossTexts.push({
+                    text: greetings[Math.floor(Math.random() * greetings.length)],
+                    x: Math.random() * window.innerWidth,
+                    y: Math.random() * window.innerHeight - window.innerHeight,
+                    size: Math.random() * 25 + 15,
+                    speed: Math.random() * 2.5 + 1.5,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    rotation: Math.random() * 20 - 10,
+                    rotationSpeed: (Math.random() - 0.5) * 1.5,
+                    opacity: Math.random() * 0.4 + 0.6,
+                    scale: Math.random() * 0.5 + 0.8,
+                    scaleSpeed: Math.random() * 0.01 - 0.005
+                });
+            }
+            
+            // 绘制贾总文字的函数
+            function drawBossText(ctx, text, x, y, size, color, rotation, opacity, scale) {
+                ctx.save();
+                ctx.translate(x, y);
+                ctx.rotate((rotation * Math.PI) / 180);
+                ctx.scale(scale, scale);
+                ctx.globalAlpha = opacity;
+                ctx.font = `bold ${size}px 'Microsoft YaHei', sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                
+                // 添加金色彩虹效果
+                const gradient = ctx.createLinearGradient(-size/2, 0, size/2, 0);
+                gradient.addColorStop(0, color);
+                gradient.addColorStop(0.5, 'hsl(45, 100%, 80%)');
+                gradient.addColorStop(1, color);
+                
+                ctx.fillStyle = gradient;
+                ctx.strokeStyle = 'rgba(255, 215, 0, 0.6)';
+                ctx.lineWidth = 3;
+                ctx.strokeText(text, 0, 0);
+                ctx.fillText(text, 0, 0);
+                ctx.restore();
+            }
+            
+            // 动画函数
+            function animateBossEffect() {
+                // 双重检查：只有当前名字是贾恒博时才继续动画
+                if (window.currentName !== '贾恒博') {
+                    // 停止动画，清除画布
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    bossEffectAnimationId = null;
+                    return;
+                }
+                
+                // 使用半透明覆盖实现拖尾效果
+                ctx.fillStyle = 'rgba(10, 10, 30, 0.12)';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                
+                bossTexts.forEach((bossText) => {
+                    bossText.y += bossText.speed;
+                    bossText.rotation += bossText.rotationSpeed;
+                    bossText.scale += bossText.scaleSpeed;
+                    
+                    // 限制缩放范围
+                    if (bossText.scale > 1.3 || bossText.scale < 0.6) {
+                        bossText.scaleSpeed *= -1;
+                    }
+                    
+                    // 如果文字超出屏幕底部，重置到顶部
+                    if (bossText.y > canvas.height + 80) {
+                        bossText.y = -80;
+                        bossText.x = Math.random() * canvas.width;
+                        bossText.text = greetings[Math.floor(Math.random() * greetings.length)];
+                        bossText.color = colors[Math.floor(Math.random() * colors.length)];
+                        bossText.scale = Math.random() * 0.5 + 0.8;
+                        bossText.scaleSpeed = Math.random() * 0.01 - 0.005;
+                    }
+                    
+                    // 随机左右摆动
+                    bossText.x += Math.sin(bossText.y * 0.015) * 3;
+                    
+                    drawBossText(ctx, bossText.text, bossText.x, bossText.y, bossText.size, bossText.color, bossText.rotation, bossText.opacity, bossText.scale);
+                });
+                
+                // 继续动画
+                bossEffectAnimationId = requestAnimationFrame(animateBossEffect);
+            }
+            
+            // 开始动画
+            animateBossEffect();
+        }
+        
+        // 清除贾总效果
+        function clearBossEffect() {
+            if (bossEffectAnimationId) {
+                cancelAnimationFrame(bossEffectAnimationId);
+                bossEffectAnimationId = null;
+            }
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+
+        function generateKeyboardHints() {
+            const hints = [];
+            const totalKeys = names.length;
+            
+            // 添加Q键提示
+            hints.push(`<div class="key q-key" data-key="Q">Q</div>`);
+            
+            for (let i = 1; i <= Math.min(20, totalKeys); i++) {
+                hints.push(`<div class="key" data-key="${i}">${i}</div>`);
+            }
+            
+            if (totalKeys > 20) {
+                hints.push(`<div class="key" style="background: rgba(255, 255, 255, 0.05); border: 1px dashed rgba(255, 255, 255, 0.2);">...</div>`);
+                hints.push(`<div class="key" data-key="${totalKeys}">${totalKeys}</div>`);
+            }
+            
+            keyboardHint.innerHTML = hints.join('');
+        }
+
+        // 键盘事件监听
+        document.addEventListener('keydown', (e) => {
+            const key = e.key.toLowerCase();
+            
+            // Q键按下
+            if (key === 'q') {
+                e.preventDefault();
+                enterQMode();
+                return;
+            }
+            
+            // P键控制屏幕效果开关
+            if (key === 'p') {
+                e.preventDefault();
+                toggleScreenEffects();
+                return;
+            }
+            
+            // L键显示元旦快乐和烟花效果
+            if (key === 'l') {
+                e.preventDefault();
+                showNewYearEffect();
+                return;
+            }
+            
+            // 数字键处理
+            const digit = parseInt(e.key);
+            if (!isNaN(digit) && digit >= 0 && digit <= 9) {
+                e.preventDefault();
+                
+                if (qModeEnabled) {
+                    // Q模式下，输入两位数
+                    handleDigitInput(digit);
+                    
+                    // 如果已输入两位，立即确认
+                    if (inputBuffer.length === 2) {
+                        confirmTwoDigitInput();
+                    }
+                } else {
+                    // 普通模式，显示单数字对应的人名
+                    handleSingleDigitInput(digit);
+                }
+            }
+        });
+
+        document.addEventListener('keyup', (e) => {
+            const key = e.key.toLowerCase();
+            
+            // Q键松开（不再处理，改为单击切换）
+            
+            // 数字键松开（普通模式）
+            const digit = parseInt(e.key);
+            if (!isNaN(digit) && digit >= 1 && digit <= 9 && !qKeyPressed) {
+                // 可选：松开按键后隐藏人名
+                // hideName();
+            }
+        });
+
+        // 点击键盘提示也可以显示
+        document.addEventListener('click', (e) => {
+            if (e.target.classList.contains('key')) {
+                const key = e.target.dataset.key;
+                
+                if (key === 'Q') {
+                    // Q键点击，切换输入模式
+                    if (qKeyPressed) {
+                        exitQMode();
+                    } else {
+                        enterQMode();
+                    }
+                    return;
+                }
+                
+                const num = parseInt(key);
+                if (!isNaN(num) && num >= 1 && num <= names.length) {
+                    showName(num);
+                }
+            }
+        });
+
+        // 初始化
+        window.addEventListener('resize', () => {
+            resizeCanvas();
+            initParticles();
+        });
+
+        resizeCanvas();
+        initParticles();
+        animateParticles();
+        // 键盘提示已隐藏
+        
+        // 显示特殊提示文字
+        let specialMessageElement = null;
+        
+        function showSpecialMessage(text, color = '#00FF00') {
+            // 如果已存在，先移除
+            hideSpecialMessage();
+            
+            // 创建特殊消息元素
+            specialMessageElement = document.createElement('div');
+            specialMessageElement.textContent = text;
+            specialMessageElement.style.cssText = `
+                position: fixed;
+                bottom: 80px;
+                left: 50%;
+                transform: translateX(-50%);
+                color: ${color};
+                font-size: 28px;
+                font-weight: bold;
+                text-shadow: 0 0 10px ${color}, 0 0 20px ${color}, 0 0 30px ${color};
+                animation: specialMessageGlow 1.5s ease-in-out infinite alternate;
+                z-index: 100;
+                pointer-events: none;
+                white-space: nowrap;
+                font-family: 'Microsoft YaHei', sans-serif;
+            `;
+            
+            document.body.appendChild(specialMessageElement);
+            
+            // 添加动画样式（如果不存在）
+            if (!document.getElementById('specialMessageStyle')) {
+                const style = document.createElement('style');
+                style.id = 'specialMessageStyle';
+                style.textContent = `
+                    @keyframes specialMessageGlow {
+                        from {
+                            text-shadow: 0 0 10px currentColor, 0 0 20px currentColor, 0 0 30px currentColor;
+                            transform: translateX(-50%) scale(1);
+                        }
+                        to {
+                            text-shadow: 0 0 20px currentColor, 0 0 40px currentColor, 0 0 60px currentColor;
+                            transform: translateX(-50%) scale(1.05);
+                        }
+                    }
+                `;
+                document.head.appendChild(style);
+            }
+        }
+        
+        // 隐藏特殊提示文字
+        function hideSpecialMessage() {
+            if (specialMessageElement) {
+                specialMessageElement.remove();
+                specialMessageElement = null;
+            }
+        }
+        
+        // 切换屏幕效果开关
+        function toggleScreenEffects() {
+            screenEffectsEnabled = !screenEffectsEnabled;
+            
+            if (screenEffectsEnabled) {
+                // 开启屏幕效果
+                resumeScreenEffects();
+            } else {
+                // 停止屏幕效果
+                pauseScreenEffects();
+            }
+        }
+        
+        // 暂停所有屏幕效果
+        function pauseScreenEffects() {
+            // 停止所有动画
+            if (window.currentName === '董骐莹' && heartRainAnimationId) {
+                cancelAnimationFrame(heartRainAnimationId);
+            }
+            if (window.currentName === '张雪(雪公主）' && snowAnimationId) {
+                cancelAnimationFrame(snowAnimationId);
+            }
+            if (window.currentName === '刘英凯' && brotherEffectAnimationId) {
+                cancelAnimationFrame(brotherEffectAnimationId);
+            }
+            if (window.currentName === '贾恒博' && bossEffectAnimationId) {
+                cancelAnimationFrame(bossEffectAnimationId);
+            }
+            
+            // 停止元旦效果
+            if (newYearAnimationId) {
+                cancelAnimationFrame(newYearAnimationId);
+            }
+            
+            // 清除画布
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+        
+        // 恢复屏幕效果
+        function resumeScreenEffects() {
+            // 根据当前显示的名字恢复对应的效果
+            if (window.currentName === '董骐莹') {
+                createHeartRainEffect();
+            } else if (window.currentName === '张雪(雪公主）') {
+                createSnowEffect();
+            } else if (window.currentName === '刘英凯') {
+                createBrotherEffect();
+            } else if (window.currentName === '贾恒博') {
+                createBossEffect();
+            }
+        }
+        
+        // 显示元旦快乐效果
+        function showNewYearEffect() {
+            // 隐藏当前显示的人名
+            hideName();
+            
+            // 清除之前的元旦效果
+            clearNewYearEffect();
+            
+            // 显示元旦快乐文字
+            displayNewYearText();
+            
+            // 启动烟花效果
+            createFireworksEffect();
+        }
+        
+        // 显示元旦快乐文字
+        function displayNewYearText() {
+            // 隐藏占位符和人名显示
+            placeholder.style.display = 'none';
+            nameText.style.display = 'block';
+            nameText.textContent = '🎊 元旦快乐 🎊';
+            nameText.style.fontSize = '100px';
+            nameText.style.letterSpacing = '20px';
+            nameText.style.background = 'linear-gradient(45deg, #FFD700, #FF6B6B, #4ECDC4, #45B7D1, #FFD700)';
+            nameText.style.webkitBackgroundClip = 'text';
+            nameText.style.webkitTextFillColor = 'transparent';
+            nameText.style.backgroundClip = 'text';
+            nameText.style.backgroundSize = '200% 200%';
+            nameText.style.animation = 'fadeIn 0.8s ease-out, textGradient 3s ease-in-out infinite, textPulse 2s ease-in-out infinite';
+            
+            // 添加渐变动画样式
+            if (!document.getElementById('newYearStyle')) {
+                const style = document.createElement('style');
+                style.id = 'newYearStyle';
+                style.textContent = `
+                    @keyframes textGradient {
+                        0% { background-position: 0% 50%; }
+                        50% { background-position: 100% 50%; }
+                        100% { background-position: 0% 50%; }
+                    }
+                    @keyframes textPulse {
+                        0%, 100% { transform: scale(1); }
+                        50% { transform: scale(1.05); }
+                    }
+                    @keyframes textGlow {
+                        0%, 100% { 
+                            filter: brightness(1) drop-shadow(0 0 20px rgba(255, 215, 0, 0.8));
+                        }
+                        50% { 
+                            filter: brightness(1.2) drop-shadow(0 0 40px rgba(255, 215, 0, 1));
+                        }
+                    }
+                `;
+                document.head.appendChild(style);
+            }
+        }
+        
+        // 烟花效果
+        function createFireworksEffect() {
+            const fireworks = [];
+            const particles = [];
+            
+            // 创建烟花类
+            class Firework {
+                constructor(x, y, targetX, targetY) {
+                    this.x = x;
+                    this.y = y;
+                    this.startX = x;
+                    this.startY = y;
+                    this.targetX = targetX;
+                    this.targetY = targetY;
+                    this.distanceToTarget = Math.sqrt((targetX - x) ** 2 + (targetY - y) ** 2);
+                    this.distanceTraveled = 0;
+                    this.trail = [];
+                    this.trailLength = 10;
+                    this.speed = 2;
+                    this.acceleration = 1.02;
+                    this.brightness = Math.random() * 50 + 50;
+                    this.targetRadius = 1;
+                }
+                
+                update() {
+                    this.trail.push({x: this.x, y: this.y});
+                    if (this.trail.length > this.trailLength) {
+                        this.trail.shift();
+                    }
+                    
+                    const progress = this.distanceTraveled / this.distanceToTarget;
+                    const currentX = this.startX + (this.targetX - this.startX) * progress;
+                    const currentY = this.startY + (this.targetY - this.startY) * progress;
+                    
+                    this.x = currentX;
+                    this.y = currentY;
+                    this.distanceTraveled += this.speed;
+                    this.speed *= this.acceleration;
+                    
+                    if (this.distanceTraveled >= this.distanceToTarget) {
+                        this.explode();
+                        return true;
+                    }
+                    return false;
+                }
+                
+                explode() {
+                    const particleCount = 30;
+                    const hue = Math.random() * 360;
+                    for (let i = 0; i < particleCount; i++) {
+                        const angle = (Math.PI * 2 / particleCount) * i;
+                        const velocity = Math.random() * 5 + 2;
+                        particles.push(new Particle(this.targetX, this.targetY, hue, angle, velocity));
+                    }
+                }
+                
+                draw() {
+                    ctx.beginPath();
+                    ctx.moveTo(this.trail[0]?.x || this.x, this.trail[0]?.y || this.y);
+                    
+                    for (let i = 0; i < this.trail.length; i++) {
+                        ctx.lineTo(this.trail[i].x, this.trail[i].y);
+                    }
+                    
+                    ctx.strokeStyle = `hsl(${this.brightness}, 100%, 50%)`;
+                    ctx.lineWidth = 3;
+                    ctx.stroke();
+                    
+                    // 绘制火箭头部
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, this.targetRadius, 0, Math.PI * 2);
+                    ctx.fillStyle = `hsl(${this.brightness}, 100%, 70%)`;
+                    ctx.fill();
+                }
+            }
+            
+            // 烟花粒子类
+            class Particle {
+                constructor(x, y, hue, angle, velocity) {
+                    this.x = x;
+                    this.y = y;
+                    this.hue = hue;
+                    this.angle = angle;
+                    this.velocity = velocity;
+                    this.gravity = 0.03;
+                    this.friction = 0.98;
+                    this.alpha = 1;
+                    this.decay = Math.random() * 0.02 + 0.01;
+                }
+                
+                update() {
+                    this.velocity *= this.friction;
+                    this.x += Math.cos(this.angle) * this.velocity;
+                    this.y += Math.sin(this.angle) * this.velocity + this.gravity;
+                    this.alpha -= this.decay;
+                    return this.alpha > 0;
+                }
+                
+                draw() {
+                    ctx.save();
+                    ctx.globalAlpha = this.alpha;
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, 2, 0, Math.PI * 2);
+                    ctx.fillStyle = `hsl(${this.hue}, 100%, 50%)`;
+                    ctx.fill();
+                    
+                    // 添加光晕效果
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, 4, 0, Math.PI * 2);
+                    ctx.fillStyle = `hsla(${this.hue}, 100%, 60%, 0.3)`;
+                    ctx.fill();
+                    ctx.restore();
+                }
+            }
+            
+            // 创建发射间隔
+            let lastFireworkTime = 0;
+            const fireworkInterval = 800; // 每0.8秒发射一个烟花
+            
+            function animateFireworks(currentTime) {
+                // 清除画布并添加渐隐效果
+                ctx.fillStyle = 'rgba(10, 10, 30, 0.1)';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                
+                // 发射新烟花
+                if (currentTime - lastFireworkTime > fireworkInterval) {
+                    const startX = Math.random() * canvas.width;
+                    const startY = canvas.height;
+                    const targetX = Math.random() * canvas.width;
+                    const targetY = Math.random() * canvas.height * 0.5;
+                    fireworks.push(new Firework(startX, startY, targetX, targetY));
+                    lastFireworkTime = currentTime;
+                }
+                
+                // 更新和绘制烟花
+                for (let i = fireworks.length - 1; i >= 0; i--) {
+                    if (fireworks[i].update()) {
+                        fireworks.splice(i, 1);
+                    } else {
+                        fireworks[i].draw();
+                    }
+                }
+                
+                // 更新和绘制粒子
+                for (let i = particles.length - 1; i >= 0; i--) {
+                    if (!particles[i].update()) {
+                        particles.splice(i, 1);
+                    } else {
+                        particles[i].draw();
+                    }
+                }
+                
+                // 继续动画
+                newYearAnimationId = requestAnimationFrame(animateFireworks);
+            }
+            
+            // 开始动画
+            animateFireworks(0);
+        }
+        
+        // 清除元旦效果
+        function clearNewYearEffect() {
+            if (newYearAnimationId) {
+                cancelAnimationFrame(newYearAnimationId);
+                newYearAnimationId = null;
+            }
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+        
+    </script>
+</body>
+</html>
